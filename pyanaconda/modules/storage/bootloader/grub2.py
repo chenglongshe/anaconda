@@ -18,6 +18,7 @@
 import os
 import re
 
+import blivet.arch
 from _ped import PARTITION_BIOS_GRUB  # pylint: disable=no-name-in-module
 from blivet.devicelibs import raid
 
@@ -256,8 +257,21 @@ class GRUB2(BootLoader):
         # this is going to cause problems for systems containing multiple
         # linux installations or even multiple boot entries with different
         # boot arguments
-        log.info("bootloader.py: used boot args: %s ", self.boot_args)
-        defaults.write("GRUB_CMDLINE_LINUX=\"%s\"\n" % self.boot_args)
+        arg_str = "%s" % self.boot_args
+        if blivet.arch.is_aarch64():
+            log.info("check boot args:%s", arg_str)
+            arg_str += " crashkernel=128M,low crashkernel=384M,high panic=3 nmi_watchdog=1 fsck.mode=auto fsck.repair=yes"
+            if "smmu.bypassdev=0x1000:0x17" not in arg_str:
+                arg_str += " smmu.bypassdev=0x1000:0x17"
+            if "smmu.bypassdev=0x1000:0x15" not in arg_str:
+                arg_str += " smmu.bypassdev=0x1000:0x15"
+            if "video=VGA-1:640x480-32@60me" not in arg_str:
+                arg_str += " video=VGA-1:640x480-32@60me"
+        else:
+            arg_str += " crashkernel=128M,low crashkernel=384M,high reserve_kbox_mem=16M crash_kexec_post_notifiers=1 panic=3 nmi_watchdog=1 fsck.mode=auto fsck.repair=yes"
+
+        log.info("bootloader.py: used boot args: %s ", arg_str)
+        defaults.write("GRUB_CMDLINE_LINUX=\"%s\"\n" % arg_str)
         defaults.write("GRUB_DISABLE_RECOVERY=\"true\"\n")
         #defaults.write("GRUB_THEME=\"/boot/grub2/themes/system/theme.txt\"\n")
 
